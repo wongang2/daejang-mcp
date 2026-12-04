@@ -1,4 +1,4 @@
-"""대장읽기 MCP 서버(Streamable HTTP). 경로 /mcp, 포트 환경 변수 PORT(기본 8080).
+"""대장읽기 MCP 서버(Streamable HTTP). 경로 /mcp, 포트 환경 변수 PORT(기본 8000).
 MCP_API_KEY 가 있으면 x-api-key 헤더가 같아야 통과한다. 공공데이터포털 키는 DATA_GO_KR_KEY 에서만 읽는다."""
 import hmac
 import os
@@ -14,7 +14,7 @@ def make_mcp():
     mcp = FastMCP(
         "daejang-reader",
         instructions="건축물대장(표제부·전유공용면적·주택가격)을 읽어 요약하고 광고 문구와 대조합니다. 대장에 없는 것은 확인 못 함으로 답합니다.",
-        host="0.0.0.0", port=int(os.environ.get("PORT", "8080")), streamable_http_path="/mcp",
+        host="0.0.0.0", port=int(os.environ.get("PORT", "8000")), streamable_http_path="/mcp",
         stateless_http=True, json_response=True,
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
@@ -68,4 +68,4 @@ def build_app():
 
 
 if __name__ == "__main__":
-    uvicorn.run(build_app(), host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))
+    uvicorn.run(build_app(), host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))

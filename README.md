@@ -7,10 +7,10 @@
 |---|---|
 | Git URL / 브랜치 | 이 저장소 / main |
 | Dockerfile 경로 | `Dockerfile` |
-| 컨테이너 포트 | `8080` (환경 변수 PORT 로 바꿀 수 있음) |
+| 컨테이너 포트 | `8000` (빌더는 8080 을 플랫폼이 쓰므로 지정 불가, 환경 변수 PORT 로 바꿀 수 있음) |
 | MCP 경로 | `/mcp` (Streamable HTTP, 상태 없는 JSON 응답) |
 | 시크릿 | `DATA_GO_KR_KEY` (공공데이터포털 인증키), `MCP_API_KEY` (빌더가 보낼 x-api-key 값) |
-| 환경 변수 | `PORT` (선택, 기본 8080) |
+| 환경 변수 | `PORT` (선택, 기본 8000) |
 | 인증 | `MCP_API_KEY` 가 있으면 요청 헤더 `x-api-key` 가 같아야 통과, 없으면 검사 생략. `/healthz` 는 열려 있음 |
 
 외부 MCP 연결로 쓸 때는 MCP URL `https://<공인 주소>/mcp`, 인증 헤더 `x-api-key: <MCP_API_KEY 값>` 을 넣습니다.
@@ -26,10 +26,10 @@
 ## 로컬 실행·테스트
     python3 -m venv venv && venv/bin/pip install -r requirements.txt
     venv/bin/python -m unittest discover -s tests -t .      # 키·네트워크 없이 32개
-    DATA_GO_KR_KEY=<키> MCP_API_KEY=<임의값> PORT=8080 venv/bin/python server.py
-    curl -s -X POST http://127.0.0.1:8080/mcp -H 'Accept: application/json, text/event-stream' -H 'Content-Type: application/json' -H 'x-api-key: <임의값>' \
+    DATA_GO_KR_KEY=<키> MCP_API_KEY=<임의값> PORT=8000 venv/bin/python server.py
+    curl -s -X POST http://127.0.0.1:8000/mcp -H 'Accept: application/json, text/event-stream' -H 'Content-Type: application/json' -H 'x-api-key: <임의값>' \
       -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
-도커: `docker build -t daejang-mcp . && docker run -p 8080:8080 -e MCP_API_KEY=... -e DATA_GO_KR_KEY=... daejang-mcp`
+도커: `docker build -t daejang-mcp . && docker run -p 8000:8000 -e MCP_API_KEY=... -e DATA_GO_KR_KEY=... daejang-mcp`
 
 ## 알려 둔 한계
 지번 주소만 읽습니다(도로명 미지원). 주택가격 API 가 동·호로 걸러 주지 않아 대단지는 앞 600건만 읽고 못 찾으면 못 찾았다고 적습니다. 위반건축물 표시는 응답에 항목이 없어 확인하지 못합니다. 대장 값과 문구의 비교일 뿐 법률 판단이 아닙니다.
