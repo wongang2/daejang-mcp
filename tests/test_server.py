@@ -75,6 +75,19 @@ class ServerTest(unittest.TestCase):
         self.assertTrue(any("위반건축물" in x for x in d["not_verified"]))
         self.assertEqual(len(d["sources"]), 2)
 
+    def test_read_ledger_is_short_and_key_values_first(self):
+        # 12/5 빌더 Playground 에서 5,040자 응답이 잘려 대조·조회 방식을 못 읽음
+        with TestClient(self.app) as c:
+            d = self.call(c, "read_ledger", {"address": "서울특별시 강남구 개포동 12", "dong": "209", "ho": "714호",
+                                             "claim": "주거용 아파트 33㎡, 7층, 1992년 준공"})
+        s = json.dumps(d, ensure_ascii=False)
+        self.assertLess(len(s), 2500, len(s))
+        self.assertEqual(list(d)[:2], ["ok", "data_source"])
+        self.assertNotIn("text", d)
+        self.assertNotIn("buildings", d)
+        self.assertIn("findings", d["claim_check"])
+        self.assertLess(s.index("claim_check"), s.index("sources"))
+
     def test_read_ledger_mismatch(self):
         with TestClient(self.app) as c:
             d = self.call(c, "read_ledger", {"address": "서울특별시 관악구 신림동 10-358", "claim": "주거용 원룸 33㎡, 2015년 준공"})

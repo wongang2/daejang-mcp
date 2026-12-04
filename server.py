@@ -10,6 +10,31 @@ from starlette.responses import JSONResponse
 
 from daejang import service
 
+# 빌더 에이전트가 도구 응답 뒤쪽을 잘라 읽는다(12/5 Playground: 5,040자 응답에서 대조·조회 방식이 잘림).
+# 판단에 쓰는 값을 앞에 두고, 중복 요약(text)과 동 전체 목록(buildings)은 이름만 남겨 짧게 보낸다.
+ORDER = ("ok", "data_source", "found", "building", "unit", "price", "claim_check", "not_verified",
+         "building_count", "other_buildings", "unit_count", "candidates", "reason", "sources")
+MAX_OTHERS = 8
+
+
+def compact(r: dict) -> dict:
+    r = dict(r)
+    r.pop("text", None)
+    cc = r.get("claim_check")
+    if isinstance(cc, dict):
+        r["claim_check"] = {k: v for k, v in cc.items() if k != "text"}
+    blds = r.pop("buildings", None)
+    if isinstance(blds, list):
+        sel = (r.get("building") or {}).get("name")
+        others = [{"name": b.get("name"), "dong": b.get("dong"), "main_use": b.get("main_use")}
+                  for b in blds if isinstance(b, dict) and b.get("name") != sel]
+        if others:
+            r["other_buildings"] = others[:MAX_OTHERS]
+    out = {k: r[k] for k in ORDER if k in r}
+    out.update({k: v for k, v in r.items() if k not in out})
+    return out
+
+
 def make_mcp():
     mcp = FastMCP(
         "daejang-reader",
@@ -29,7 +54,7 @@ def make_mcp():
         결과(JSON): found(찾은 주소·법정동 코드), building(표제부 요약), unit(전유면적·층), price(주택공시가격, 있으면),
         claim_check(광고 대조 결과), not_verified(대장으로 확인 못 한 항목), data_source(실시간 조회 또는 저장된 응답), sources(출처).
         소유자 성명 등 개인정보는 담지 않으며, 법률 판단이 아니라 대장 값과 문구의 비교입니다."""
-        return service.read_ledger(address, dong, ho, claim)
+        return compact(service.read_ledger(address, dong, ho, claim))
 
 
     @mcp.tool()
