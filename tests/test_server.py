@@ -140,3 +140,54 @@ class ServerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConcurrencyTest(unittest.TestCase):
+    """느린 read_ledger 가 도는 동안 다른 호출이 막히지 않아야 한다(12/5 15시 운영 curl 3건 동시 실패 재현)."""
+
+    def test_slow_read_ledger_does_not_block_find_address(self):
+        import asyncio
+        import time
+
+        import httpx
+
+        import server
+
+        orig_read, orig_find = service.read_ledger, service.find_address
+
+        def slow_read(*a, **k):
+            time.sleep(2.0)
+            return {"ok": True, "found": {"address": "느린 조회"}}
+
+        service.read_ledger = slow_read
+        service.find_address = lambda a: {"ok": True, "candidates": []}
+        os.environ.pop("MCP_API_KEY", None)
+        app = server.build_app()
+
+        def body(i, name, args):
+            return {"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": name, "arguments": args}}
+
+        async def run():
+            inner = app.app  # ApiKeyGate 안쪽 starlette 앱(수명 주기로 세션 관리자를 띄운다)
+            async with inner.router.lifespan_context(inner):
+                tr = httpx.ASGITransport(app=app)
+                async with httpx.AsyncClient(transport=tr, base_url="http://t") as c:
+                    t0 = time.monotonic()
+
+                    async def timed(i, name, args):
+                        r = await c.post("/mcp", json=body(i, name, args), headers=H)
+                        return name, r.status_code, time.monotonic() - t0
+                    slow = asyncio.create_task(timed(1, "read_ledger", {"address": "서울특별시 강남구 개포동 12"}))
+                    await asyncio.sleep(0.2)
+                    fast = asyncio.create_task(timed(2, "find_address", {"address": "개포동 12"}))
+                    return await fast, await slow
+
+        try:
+            fast, slow = asyncio.run(run())
+        finally:
+            service.read_ledger, service.find_address = orig_read, orig_find
+        self.assertEqual(fast[1], 200)
+        self.assertEqual(slow[1], 200)
+        # 끝난 시각은 둘 다 처음 요청부터 잰다. 막히면 find_address 도 2초 뒤에야 끝난다.
+        self.assertLess(fast[2], 1.0, f"find_address 가 느린 read_ledger 뒤에 막힘: {fast[2]:.2f}초")
+        self.assertGreater(slow[2], 1.9)

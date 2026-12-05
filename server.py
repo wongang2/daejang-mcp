@@ -3,6 +3,7 @@ MCP_API_KEY 가 있으면 x-api-key 헤더가 같아야 통과한다. 공공데�
 import hmac
 import os
 
+import anyio
 import uvicorn
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
@@ -45,8 +46,11 @@ def make_mcp():
     )
 
 
+    # 도구는 async 로 두고 실제 조회(동기 urllib, 건축HUB 가 느리면 수십 초)는 작업 스레드에서 돌린다.
+    # FastMCP 는 동기 도구를 이벤트 루프에서 바로 부르므로, 한 호출이 느리면 다른 세션·호출이 모두 멈춘다
+    # (12/5 15시 운영 curl 3건 동시: 빌더 쪽 「세션 준비를 기다리다 제한 시간을 넘었습니다」로 셋 다 실패, 한 건씩은 성공).
     @mcp.tool()
-    def read_ledger(address: str, dong: str | None = None, ho: str | None = None, claim: str | None = None) -> dict:
+    async def read_ledger(address: str, dong: str | None = None, ho: str | None = None, claim: str | None = None) -> dict:
         """지번 주소로 건축물대장을 읽어 요약하고, 광고·중개 문구가 있으면 대장과 대조합니다.
         address: 지번 주소(필수). 예: 「서울특별시 강남구 개포동 12」. 도로명 주소는 아직 읽지 못합니다.
         dong: 동 번호(선택, 예 「209」). ho: 호(선택, 예 「714호」). 대단지는 동·호를 줘야 그 호의 면적·층을 확인합니다.
@@ -54,14 +58,15 @@ def make_mcp():
         결과(JSON): found(찾은 주소·법정동 코드), building(표제부 요약), unit(전유면적·층), price(주택공시가격, 있으면),
         claim_check(광고 대조 결과), not_verified(대장으로 확인 못 한 항목), data_source(실시간 조회 또는 저장된 응답), sources(출처).
         소유자 성명 등 개인정보는 담지 않으며, 법률 판단이 아니라 대장 값과 문구의 비교입니다."""
-        return compact(service.read_ledger(address, dong, ho, claim))
+        r = await anyio.to_thread.run_sync(service.read_ledger, address, dong, ho, claim)
+        return compact(r)
 
 
     @mcp.tool()
-    def find_address(address: str) -> dict:
+    async def find_address(address: str) -> dict:
         """지번 주소 문구를 법정동 코드 표와 맞춰 주소 후보만 돌려줍니다(대장은 읽지 않음).
         address: 지번 주소(필수). 오타가 있으면 비슷한 후보를 보여 줍니다. 결과(JSON): ok, candidates(주소·시군구 코드·법정동 코드), reason."""
-        return service.find_address(address)
+        return await anyio.to_thread.run_sync(service.find_address, address)
     return mcp
 
 
