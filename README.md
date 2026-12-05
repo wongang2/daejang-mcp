@@ -23,9 +23,16 @@
 건축HUB 가 503·시간 초과를 내면 `data/cache/` 의 저장본으로 답하고 결과에 「저장된 응답(조회 시각 …)」을 표시합니다. 시연 시나리오 3개(개포동 12 아파트, 관악구 신림동 10-358, 오타 「개포똥 12」는 코드 표 단계에서 끝나 호출 없음)를 저장했고, 소유자 성명 등 개인정보 칸과 인증키는 저장하지 않았습니다. 다시 받으려면 `DATA_GO_KR_KEY` 를 넣고 `python tools/record_cache.py`.
 응답에 소유자 성명 등 개인정보 칸은 없습니다.
 
+## 데이터 흐름과 밖으로 나가는 연결
+- 받는 곳은 국토교통부 건축HUB 건축물대장정보 API(`https://apis.data.go.kr/1613000/BldRgstHubService/`) 하나입니다. 주소는 코드 상수이고 사용자 입력으로 바뀌지 않습니다.
+- 밖으로 보내는 값: 시군구 코드, 법정동 코드, 대지 구분, 번·지, 동·호 이름(공공 지번 식별값)과 공공데이터포털 인증키뿐입니다. 사용자가 쓴 주소 문장과 광고 문구는 밖으로 보내지 않습니다(주소는 저장소에 든 법정동 코드 표로 이 서버 안에서 풀고, 광고 대조도 서버 안에서 합니다).
+- 프로세스 수준 장치 `daejang/egress.py`: 서버가 시작할 때 이름 풀기와 연결을 감싸, `apis.data.go.kr` 과 그 이름에서 풀린 주소, 이 컨테이너 자신(루프백) 말고는 연결하지 않습니다. 요청 직전에도 https 와 호스트를 한 번 더 봅니다.
+- 실행 중 디스크에 쓰지 않습니다. 요청·응답·입력을 저장하거나 로그로 남기지 않고, `data/cache/` 는 이미지에 든 시연 응답을 읽기만 합니다(저장은 개발자 도구 `tools/record_cache.py` 에서만).
+- 검사: `tests/test_egress.py`(다른 호스트·다른 IP 차단, 밖으로 나가는 질의에 주소 문장·광고 문구 없음, 실행 중 쓰기 없음).
+
 ## 로컬 실행·테스트
     python3 -m venv venv && venv/bin/pip install -r requirements.txt
-    venv/bin/python -m unittest discover -s tests -t .      # 키·네트워크 없이 32개
+    venv/bin/python -m unittest discover -s tests -t .      # 키·네트워크 없이 41개
     DATA_GO_KR_KEY=<키> MCP_API_KEY=<임의값> PORT=8000 venv/bin/python server.py
     curl -s -X POST http://127.0.0.1:8000/mcp -H 'Accept: application/json, text/event-stream' -H 'Content-Type: application/json' -H 'x-api-key: <임의값>' \
       -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'

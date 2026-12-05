@@ -6,6 +6,8 @@ import time
 import urllib.parse
 import urllib.request
 
+from .egress import check_url_host
+
 BASE = "https://apis.data.go.kr/1613000/BldRgstHubService/"
 
 
@@ -63,6 +65,10 @@ class Client:
         q = {"serviceKey": self._key, "numOfRows": "100", "pageNo": "1", "_type": "json"}
         q.update({k: v for k, v in params.items() if v not in (None, "")})
         url = BASE + op + "?" + urllib.parse.urlencode(q)
+        u = urllib.parse.urlsplit(url)
+        if u.scheme != "https":
+            raise LedgerError("https 가 아닌 주소로는 부르지 않습니다.")
+        check_url_host(u.hostname)  # 받는 곳은 apis.data.go.kr 하나(egress.py)
         last = "알 수 없는 오류"
         for attempt in range(self.retries):
             if self.calls >= self.max_calls:

@@ -9,7 +9,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import JSONResponse
 
-from daejang import service
+from daejang import egress, service
 
 # 빌더 에이전트가 도구 응답 뒤쪽을 잘라 읽는다(12/5 Playground: 5,040자 응답에서 대조·조회 방식이 잘림).
 # 판단에 쓰는 값을 앞에 두고, 중복 요약(text)과 동 전체 목록(buildings)은 이름만 남겨 짧게 보낸다.
@@ -89,6 +89,8 @@ class ApiKeyGate:
 def build_app():
     from starlette.routing import Route
 
+    egress.install()  # 밖으로 나가는 연결은 apis.data.go.kr 하나(12/6 검수 반려 대응)
+
     async def health(request):
         return JSONResponse({"ok": True})
 
@@ -98,4 +100,5 @@ def build_app():
 
 
 if __name__ == "__main__":
+    egress.install()
     uvicorn.run(build_app(), host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
